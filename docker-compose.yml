@@ -1,0 +1,27 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: ewd-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: early_warning_db
+      MYSQL_USER: ewd
+      MYSQL_PASSWORD: ewd_pass_123
+      MYSQL_ROOT_PASSWORD: ewd_root_123
+    ports:
+      - "3308:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pewd_root_123"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 25s
+    volumes:
+      - ewd_mysql:/var/lib/mysql
+
+volumes:
+  ewd_mysql:
