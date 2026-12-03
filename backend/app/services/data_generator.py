@@ -251,21 +251,21 @@ def _series_for(pattern: str, rng: np.random.Generator) -> list[dict]:
     if pattern == "scripted_recovery":
         return scripted_recovery_weeks()
     if pattern == "high":
-        attendance_base = float(rng.uniform(92, 98))
-        test_base = float(rng.uniform(80, 93))
+        attendance_base = float(rng.uniform(93, 98))
+        test_base = float(rng.uniform(82, 93))
         return [
-            _row(rng.normal(attendance_base, 1.1), 2, rng.normal(test_base, 2.2), week)
+            _row(max(89, rng.normal(attendance_base, 1.0)), 2, max(78, rng.normal(test_base, 1.8)), week)
             for week in range(1, TOTAL_WEEKS + 1)
         ]
     if pattern == "attendance_decline":
         start = float(rng.uniform(94, 98))
-        end = float(rng.uniform(46, 57))
-        test_base = float(rng.uniform(76, 86))
+        end = float(rng.uniform(44, 54))
+        test_base = float(rng.uniform(78, 88))
         rows = []
         for week in range(1, TOTAL_WEEKS + 1):
             progress = (week - 1) / (TOTAL_WEEKS - 1)
-            attendance = start + (end - start) * progress + float(rng.normal(0, 0.8))
-            rows.append(_row(attendance, 2, rng.normal(test_base, 2.0), week))
+            attendance = start + (end - start) * progress + float(rng.normal(0, 0.6))
+            rows.append(_row(attendance, 2, max(76, rng.normal(test_base, 1.5)), week))
         return rows
     if pattern == "missing_assignments":
         # Assignment points alone top out at 25, which is still low risk.
