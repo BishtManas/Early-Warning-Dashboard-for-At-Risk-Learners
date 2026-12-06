@@ -1,12 +1,27 @@
-import { Activity, HeartHandshake, ShieldAlert, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  Activity,
+  ArrowRight,
+  CalendarCheck2,
+  HeartHandshake,
+  MessageCircle,
+  PlayCircle,
+  ShieldAlert,
+  Video,
+  TrendingDown,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MovementBars, RiskDonut, TrendLine } from "@/components/charts/Charts";
 import { useShell } from "@/components/layout/AppShell";
-import { ErrorBlock, LoadingBlock, PageHeader } from "@/components/layout/States";
+import { ErrorBlock, LoadingBlock } from "@/components/layout/States";
 import { StudentTable } from "@/components/students/StudentTable";
 import { useApiData } from "@/hooks/useApiData";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
+import { cn, greeting } from "@/lib/utils";
 import type { Kpi, StudentRow, Summary, Trends } from "@/types";
 
 const ICONS = {
@@ -20,6 +35,8 @@ const ICONS = {
 
 export function Dashboard() {
   const { meta } = useShell();
+  const { user } = useAuth();
+  const unread = useUnreadMessages();
   const [classId, setClassId] = useState("");
   const query = classId ? `?class_id=${classId}` : "";
   const summary = useApiData<Summary>(`/api/dashboard/summary${query}`);
@@ -30,19 +47,65 @@ export function Dashboard() {
   if (summary.error || !summary.data) return <ErrorBlock message={summary.error || "No summary."} onRetry={summary.reload} />;
   if (trends.error || !trends.data) return <ErrorBlock message={trends.error || "No trends."} onRetry={trends.reload} />;
 
+  const high = summary.data.kpis.find((kpi) => kpi.key === "high")?.value ?? 0;
+  const actions = [
+    { to: "/online", icon: Video, title: "Online class", text: "Start or join a live class" },
+    { to: "/attendance", icon: CalendarCheck2, title: "Mark attendance", text: "Open the lesson register" },
+    { to: "/risk?category=high", icon: ShieldAlert, title: `${high} need a check-in`, text: "High screening scores this week" },
+    { to: "/messages", icon: MessageCircle, title: unread ? `${unread} unread ${unread === 1 ? "message" : "messages"}` : "Messages", text: "Chat with students" },
+    { to: "/replay", icon: PlayCircle, title: "Semester timeline", text: "Replay the early warning" },
+  ];
+
   return (
     <div>
-      <PageHeader title="Overview" description="A screening view of this semester. Numbers come from the stored weekly records, not from sample charts.">
-        <select className="field w-full sm:w-64" value={classId} onChange={(event) => setClassId(event.target.value)} aria-label="Filter by class">
-          <option value="">All classes</option>
-          {meta.classes.map((item) => (
-            <option key={item.id} value={item.id}>{item.name}</option>
+      <motion.section
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative mb-5 overflow-hidden rounded-3xl bg-navy p-6 text-white shadow-xl shadow-indigo-950/10 sm:p-7"
+      >
+        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-indigo-500/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-10 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-medium text-indigo-200">
+              {meta.term.name} · Week {meta.term.current_week} of {meta.term.total_weeks}
+            </p>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+              {greeting()}, {user?.full_name.replace(/^Dr\.\s*/, "").split(" ")[0]}
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+              Here is your semester at a glance. Start with the shortcuts, or scroll for the full picture. Every number comes from stored weekly records.
+            </p>
+          </div>
+          <select className="field w-full border-white/10 bg-white/10 text-white sm:w-64 [&>option]:text-ink" value={classId} onChange={(event) => setClassId(event.target.value)} aria-label="Filter by class">
+            <option value="">All classes</option>
+            {meta.classes.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="relative mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {actions.map((action, index) => (
+            <motion.div key={action.to} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 + index * 0.06 }}>
+              <Link to={action.to} className="group flex items-center gap-3 rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:bg-white/[0.12]">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500 shadow-lg shadow-indigo-950/40">
+                  <action.icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{action.title}</span>
+                  <span className="block truncate text-xs text-slate-400">{action.text}</span>
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
+              </Link>
+            </motion.div>
           ))}
-        </select>
-      </PageHeader>
+        </div>
+      </motion.section>
       <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        {summary.data.kpis.map((kpi) => (
-          <KpiCard key={kpi.key} kpi={kpi} />
+        {summary.data.kpis.map((kpi, index) => (
+          <motion.div key={kpi.key} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + index * 0.05 }}>
+            <KpiCard kpi={kpi} />
+          </motion.div>
         ))}
       </div>
       <div className="mb-4 grid gap-4 xl:grid-cols-2">
@@ -96,7 +159,7 @@ export function Dashboard() {
 function KpiCard({ kpi }: { kpi: Kpi }) {
   const Icon = ICONS[kpi.key as keyof typeof ICONS] ?? Users;
   return (
-    <article className="card p-4">
+    <article className="card h-full p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
       <div className="flex items-start justify-between">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
           <Icon className="h-4 w-4" />

@@ -1,7 +1,9 @@
+import { clearToken, getToken } from "@/lib/session";
+
 export class ApiError extends Error {}
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem("ewd_token");
+  const token = getToken();
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData) && !headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
@@ -9,7 +11,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401 && !path.includes("/api/auth/login")) {
-    localStorage.removeItem("ewd_token");
+    clearToken();
     if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
     throw new ApiError("Please sign in again.");
   }

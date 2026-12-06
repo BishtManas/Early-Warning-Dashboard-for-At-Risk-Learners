@@ -1,6 +1,7 @@
 import * as Tabs from "@radix-ui/react-tabs";
+import { MessageCircle } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComparisonChart, TrendLine } from "@/components/charts/Charts";
 import { InterventionDialog } from "@/components/interventions/InterventionDialog";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/States";
@@ -15,6 +16,7 @@ import type { Profile } from "@/types";
 
 export function StudentProfile() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const week = params.get("week");
   const path = id ? `/api/students/${id}${week ? `?week=${week}` : ""}` : null;
@@ -72,6 +74,11 @@ export function StudentProfile() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setSupportOpen(true)}>Record intervention</Button>
           <Button variant="outline" onClick={() => { setName(student.full_name); setEmail(student.email ?? ""); setEditOpen(true); }}>Edit details</Button>
+          {profile.account_user_id && (
+            <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.account_user_id}`)}>
+              <MessageCircle className="h-4 w-4" /> Message {student.full_name.split(" ")[0]}
+            </Button>
+          )}
         </div>
       </section>
 

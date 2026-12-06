@@ -23,5 +23,19 @@ services:
     volumes:
       - ewd_mysql:/var/lib/mysql
 
+  # Browser database viewer: http://localhost:8081
+  # System MySQL · Server db · Username ewd · Password ewd_pass_123 · Database early_warning_db
+  adminer:
+    image: adminer:4
+    container_name: ewd-adminer
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: pepa-linha
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+
 volumes:
   ewd_mysql:

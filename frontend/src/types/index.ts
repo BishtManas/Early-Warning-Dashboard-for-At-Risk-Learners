@@ -48,7 +48,160 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
-  role: "admin" | "teacher";
+  role: "admin" | "teacher" | "student";
+  student_id: number | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  body: string;
+  sender_id: number;
+  from_me: boolean;
+  created_at: string;
+  read: boolean;
+}
+
+export interface ChatContact {
+  id: number;
+  full_name: string;
+  role: User["role"];
+  subtitle: string;
+  student_id: number | null;
+  unread: number;
+  last_message: ChatMessage | null;
+}
+
+export interface Note {
+  id: number;
+  title: string;
+  subject: string;
+  body: string;
+  pinned: boolean;
+  class_id: number | null;
+  class_name: string;
+  author_id: number | null;
+  author_name: string;
+  created_at: string;
+  updated_at: string;
+  is_new: boolean;
+  can_edit: boolean;
+  has_file: boolean;
+  file_name: string | null;
+  file_size: number | null;
+}
+
+export interface NoteList {
+  items: Note[];
+  subjects: string[];
+  unread: number;
+}
+
+export interface OnlineAttendee {
+  user_id: number;
+  full_name: string;
+  role: User["role"];
+  joined_at: string;
+}
+
+export interface OnlineSession {
+  id: number;
+  title: string;
+  subject: string;
+  description: string;
+  class_id: number | null;
+  class_name: string;
+  host_id: number | null;
+  host_name: string;
+  starts_at: string;
+  duration_minutes: number;
+  status: "scheduled" | "live" | "ended" | "cancelled";
+  started_at: string | null;
+  ended_at: string | null;
+  can_manage: boolean;
+  you_joined: boolean;
+  joined_count: number;
+  attendees?: OnlineAttendee[];
+}
+
+export interface OnlineClassList {
+  items: OnlineSession[];
+  live: number;
+}
+
+export interface OnlineTicket {
+  domain: string;
+  room: string;
+  display_name: string;
+  session: OnlineSession;
+}
+
+export type MarkStatus = "present" | "late" | "absent";
+
+export interface LessonSession {
+  id: number;
+  week: number;
+  number: number;
+  date: string;
+  day: string;
+  period: number;
+  marked: number | null;
+  present: number | null;
+  status?: MarkStatus | null;
+}
+
+export interface Register {
+  class: { id: number; code: string; name: string };
+  week: number;
+  total_weeks: number;
+  session: LessonSession;
+  sessions: LessonSession[];
+  students: {
+    id: number;
+    student_code: string;
+    full_name: string;
+    status: MarkStatus | null;
+    week_attendance: number | null;
+  }[];
+}
+
+export interface StudentOverview {
+  student: {
+    id: number;
+    full_name: string;
+    student_code: string;
+    email: string | null;
+    class_name: string;
+    department: string;
+  };
+  term: { name: string; total_weeks: number; current_week: number };
+  window_weeks: number;
+  totals: {
+    lessons_attended: number;
+    lessons_held: number;
+    attendance_percent: number | null;
+    assignments_submitted: number;
+    assignments_assigned: number;
+    test_average: number | null;
+    latest_test: number | null;
+    best_test: number | null;
+  };
+  goals: { key: string; label: string; target: string; value: string; met: boolean }[];
+  series: { week: number; attendance: number; assignments: number; test_score: number | null }[];
+  support: {
+    id: number;
+    type: string;
+    date: string;
+    mentor: string | null;
+    follow_up_date: string | null;
+    status: string;
+  }[];
+}
+
+export interface StudentWeek {
+  week: number;
+  total_weeks: number;
+  sessions: LessonSession[];
+  weeks: { week: number; attended: number; held: number; percent: number }[];
 }
 
 export interface SchoolClass {
@@ -155,6 +308,7 @@ export interface Intervention {
 
 export interface Profile {
   student: StudentRow;
+  account_user_id: number | null;
   focus_week: number | null;
   total_weeks: number;
   series: SeriesPoint[];

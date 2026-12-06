@@ -91,6 +91,25 @@ export function TrendLine({
   );
 }
 
+export function ProgressLines({ data }: { data: object[] }) {
+  return (
+    <div className="h-72">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+          <CartesianGrid stroke="#eef0f4" vertical={false} />
+          <XAxis dataKey="week" tick={{ fill: "#64748b", fontSize: 12 }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fill: "#64748b", fontSize: 12 }} tickLine={false} axisLine={false} domain={[0, 100]} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(label) => `Week ${label}`} />
+          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+          <Line type="monotone" dataKey="attendance" name="Attendance %" stroke="#0d9488" strokeWidth={2.4} dot={false} />
+          <Line type="monotone" dataKey="assignments" name="Assignments handed in %" stroke="#6366f1" strokeWidth={2.4} dot={false} />
+          <Line type="monotone" dataKey="test_score" name="Weekly test" stroke="#f59e0b" strokeWidth={2.4} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export function MovementBars({ data }: { data: { label: string; count: number; to: string }[] }) {
   return (
     <div className="h-64">

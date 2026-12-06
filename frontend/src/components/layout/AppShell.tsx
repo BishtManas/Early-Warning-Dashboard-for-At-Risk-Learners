@@ -1,5 +1,7 @@
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
+  CalendarCheck2,
   ChevronsLeft,
   ChevronsRight,
   Database,
@@ -9,16 +11,21 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
+  NotebookPen,
   Search,
+  Video,
   Settings,
   ShieldAlert,
   Users,
 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
+import { useLiveClasses, useUnreadMessages } from "@/hooks/useUnreadMessages";
 import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/ui/avatar";
 import { RiskBadge } from "@/components/students/RiskBadge";
 import type { Meta, NotificationItem, StudentRow } from "@/types";
 
@@ -35,20 +42,42 @@ export function useShell() {
   return value;
 }
 
-const NAV = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/students", label: "Students", icon: Users, end: false },
-  { to: "/risk", label: "Risk Analysis", icon: ShieldAlert, end: false },
-  { to: "/replay", label: "Early-Warning Timeline", icon: History, end: false },
-  { to: "/interventions", label: "Interventions", icon: HeartHandshake, end: false },
-  { to: "/reports", label: "Reports & Analytics", icon: FileBarChart, end: false },
-  { to: "/data", label: "Data Management", icon: Database, end: false },
-  { to: "/settings", label: "Settings", icon: Settings, end: false },
+const NAV_GROUPS = [
+  {
+    label: "Today",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/attendance", label: "Mark attendance", icon: CalendarCheck2, end: false },
+      { to: "/messages", label: "Messages", icon: MessageCircle, end: false },
+      { to: "/notes", label: "Notes", icon: NotebookPen, end: false },
+      { to: "/online", label: "Online class", icon: Video, end: false },
+    ],
+  },
+  {
+    label: "Students",
+    items: [
+      { to: "/students", label: "Students", icon: Users, end: false },
+      { to: "/risk", label: "Risk Analysis", icon: ShieldAlert, end: false },
+      { to: "/interventions", label: "Interventions", icon: HeartHandshake, end: false },
+      { to: "/replay", label: "Early-Warning Timeline", icon: History, end: false },
+    ],
+  },
+  {
+    label: "Insights",
+    items: [
+      { to: "/reports", label: "Reports & Analytics", icon: FileBarChart, end: false },
+      { to: "/data", label: "Data Management", icon: Database, end: false },
+      { to: "/settings", label: "Settings", icon: Settings, end: false },
+    ],
+  },
 ];
 
 export function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const unreadMessages = useUnreadMessages();
+  const liveClasses = useLiveClasses();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(localStorage.getItem("ewd_sidebar") === "1");
@@ -121,56 +150,99 @@ export function AppShell() {
         {mobileOpen && <button className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-all md:sticky md:top-0 md:h-screen",
+            "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col bg-navy text-slate-300 transition-all md:sticky md:top-0 md:h-screen",
             collapsed && "md:w-[76px]",
             mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           )}
         >
-          <div className={cn("flex h-16 items-center gap-3 px-4", collapsed && "md:justify-center md:px-2")}>
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-700 text-sm font-semibold text-white">EW</div>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.35),transparent_70%)]" />
+          <div className={cn("relative flex h-16 items-center gap-3 px-4", collapsed && "md:justify-center md:px-2")}>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-bold text-white shadow-lg shadow-indigo-900/40">EW</div>
             <div className={cn(collapsed && "md:hidden")}>
-              <div className="text-sm font-semibold">Early Warning</div>
-              <div className="text-xs text-slate-500">At-risk learners</div>
+              <div className="text-sm font-semibold text-white">Early Warning</div>
+              <div className="text-xs text-slate-400">Staff workspace</div>
             </div>
           </div>
-          <nav className="flex-1 space-y-1 px-3">
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                title={item.label}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50",
-                    collapsed && "md:justify-center md:px-2",
-                    isActive && "bg-indigo-50 font-medium text-indigo-800",
-                  )
-                }
-              >
-                <item.icon className="h-4 w-4 shrink-0" />
-                <span className={cn(collapsed && "md:hidden")}>{item.label}</span>
-              </NavLink>
+          <nav className="relative flex-1 space-y-5 overflow-y-auto px-3 py-3">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label}>
+                <p className={cn("mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500", collapsed && "md:hidden")}>{group.label}</p>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      title={item.label}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-white/5 hover:text-white",
+                          collapsed && "md:justify-center md:px-2",
+                          isActive && "font-medium text-white",
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span layoutId="staff-nav" className="absolute inset-0 rounded-xl bg-white/10 ring-1 ring-white/10" transition={{ type: "spring", stiffness: 420, damping: 36 }} />
+                          )}
+                          <item.icon className={cn("relative h-4 w-4 shrink-0", isActive && "text-indigo-300")} />
+                          <span className={cn("relative flex-1", collapsed && "md:hidden")}>{item.label}</span>
+                          {item.to === "/messages" && unreadMessages > 0 && (
+                            <span className={cn("relative grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white", collapsed && "md:absolute md:right-1 md:top-1 md:h-4 md:min-w-4")}>
+                              {unreadMessages}
+                            </span>
+                          )}
+                          {item.to === "/online" && liveClasses > 0 && (
+                            <span className={cn("relative grid h-5 min-w-5 place-items-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white", collapsed && "md:absolute md:right-1 md:top-1 md:h-4 md:min-w-4")}>
+                              {liveClasses}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
             ))}
           </nav>
-          <div className={cn("border-t border-slate-100 p-4 text-xs leading-5 text-slate-500", collapsed && "md:hidden")}>
-            Staff only. This score supports a conversation. It does not label a student as a failure.
+          <div className={cn("relative m-3 rounded-2xl bg-white/5 p-4 text-xs leading-5 text-slate-400 ring-1 ring-white/10", collapsed && "md:hidden")}>
+            <p className="font-medium text-slate-200">Staff only</p>
+            The score supports a conversation. It never labels a student as a failure, and students cannot see it.
           </div>
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur">
+          <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur md:h-16 md:flex-nowrap md:gap-3 md:px-4 md:py-0">
             <button className="rounded-lg p-2 hover:bg-slate-100 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
               <Menu className="h-5 w-5" />
             </button>
             <button className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:inline-flex" onClick={() => setCollapsed((value) => !value)} aria-label="Collapse sidebar">
               {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
             </button>
-            <div className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 lg:block">
+            <div className="hidden max-w-[16rem] truncate rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 lg:block">
               {meta.term.name} · Week {meta.term.current_week} of {meta.term.total_weeks}
             </div>
-            <div className="relative ml-auto w-full max-w-md">
+            <div className="ml-auto flex items-center gap-1 md:order-last">
+              <button className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Notifications" onClick={() => void openBell()}>
+                <Bell className="h-5 w-5" />
+                {meta.unread_notifications > 0 && (
+                  <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+                    {meta.unread_notifications > 9 ? "9+" : meta.unread_notifications}
+                  </span>
+                )}
+              </button>
+              <button className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 hover:bg-slate-100" onClick={() => { setMenuOpen((open) => !open); setBellOpen(false); }} aria-label="Account menu">
+                <Avatar name={user?.full_name ?? "?"} size="sm" />
+                <span className="hidden text-left sm:block">
+                  <span className="block max-w-[9rem] truncate text-sm font-medium leading-4">{user?.full_name}</span>
+                  <span className="text-xs capitalize text-slate-500">{user?.role}</span>
+                </span>
+              </button>
+            </div>
+            <div className="relative order-last w-full min-w-0 md:order-none md:ml-auto md:w-auto md:max-w-md md:flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 className="field pl-9"
@@ -184,16 +256,16 @@ export function AppShell() {
                   {results.map((student) => (
                     <button
                       key={student.id}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
                       onClick={() => {
                         setQuery("");
                         setResults([]);
                         navigate(`/students/${student.id}`);
                       }}
                     >
-                      <span>
-                        <span className="font-medium">{student.full_name}</span>
-                        <span className="ml-2 text-xs text-slate-500">{student.student_code}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{student.full_name}</span>
+                        <span className="text-xs text-slate-500">{student.student_code}</span>
                       </span>
                       <RiskBadge level={student.category} />
                     </button>
@@ -201,27 +273,10 @@ export function AppShell() {
                 </div>
               )}
             </div>
-            <button className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Notifications" onClick={() => void openBell()}>
-              <Bell className="h-5 w-5" />
-              {meta.unread_notifications > 0 && (
-                <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
-                  {meta.unread_notifications > 9 ? "9+" : meta.unread_notifications}
-                </span>
-              )}
-            </button>
-            <button className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 hover:bg-slate-100" onClick={() => { setMenuOpen((open) => !open); setBellOpen(false); }}>
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-800">
-                {user?.full_name.slice(0, 1)}
-              </span>
-              <span className="hidden text-left sm:block">
-                <span className="block text-sm font-medium leading-4">{user?.full_name}</span>
-                <span className="text-xs capitalize text-slate-500">{user?.role}</span>
-              </span>
-            </button>
           </header>
 
           {bellOpen && (
-            <div className="fixed right-4 top-16 z-30 w-[min(100%-2rem,380px)] rounded-2xl border border-slate-200 bg-white shadow-card">
+            <div className="fixed right-3 top-[7.25rem] z-30 w-[min(100%-1.5rem,380px)] rounded-2xl border border-slate-200 bg-white shadow-card md:right-4 md:top-16">
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                 <p className="text-sm font-semibold">Staff alerts</p>
                 <button
@@ -253,7 +308,7 @@ export function AppShell() {
           )}
 
           {menuOpen && (
-            <div className="fixed right-4 top-16 z-30 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-card">
+            <div className="fixed right-3 top-[7.25rem] z-30 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-card md:right-4 md:top-16">
               <p className="px-2 py-2 text-xs text-slate-500">{user?.email}</p>
               <button
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50"
@@ -267,8 +322,19 @@ export function AppShell() {
             </div>
           )}
 
-          <main className="px-4 py-6 md:px-8">
-            <Outlet />
+          <main className="min-w-0 px-3 py-5 sm:px-4 md:px-8 md:py-6">
+            <AnimatePresence mode="wait">
+              <motion.div
+                className="min-w-0"
+                key={location.pathname}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       </div>

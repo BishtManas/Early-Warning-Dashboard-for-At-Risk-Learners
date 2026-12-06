@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     database_url: str = "mysql+pymysql://ewd:ewd_pass_123@127.0.0.1:3308/early_warning_db"
     secret_key: str = "dev-only-early-warning-dashboard-change-me"
     token_hours: int = 12
+    jitsi_domain: str = "meet.jit.si"
 
     model_config = SettingsConfigDict(
         env_file=(PROJECT_DIR / ".env", BACKEND_DIR / ".env"),

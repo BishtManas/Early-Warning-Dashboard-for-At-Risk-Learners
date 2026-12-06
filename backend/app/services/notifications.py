@@ -28,7 +28,7 @@ def rebuild_notifications(db: Session) -> int:
     )
     if latest:
         week = int(latest)
-    users = db.query(User).all()
+    users = db.query(User).filter(User.role.in_(("admin", "teacher"))).all()
     db.query(Notification).delete(synchronize_session=False)
     db.flush()
     if not users:

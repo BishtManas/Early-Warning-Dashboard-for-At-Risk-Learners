@@ -40,7 +40,11 @@ class User(Base, TimestampMixin):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[str] = mapped_column(String(20), index=True)
+    student_id: Mapped[int | None] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), nullable=True, unique=True, index=True
+    )
 
+    student: Mapped["Student | None"] = relationship(back_populates="account", foreign_keys=[student_id])
     interventions: Mapped[list["Intervention"]] = relationship(back_populates="teacher")
     notifications: Mapped[list["Notification"]] = relationship(back_populates="user")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user")
@@ -97,6 +101,125 @@ class Student(Base, TimestampMixin):
         back_populates="student", cascade="all, delete-orphan"
     )
     notifications: Mapped[list["Notification"]] = relationship(back_populates="student")
+    account: Mapped["User | None"] = relationship(back_populates="student", foreign_keys="User.student_id")
+    attendance_marks: Mapped[list["AttendanceMark"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan"
+    )
+
+
+class AttendanceSession(Base, TimestampMixin):
+    """One lesson in the register. Each class has ten lessons a week."""
+
+    __tablename__ = "attendance_sessions"
+    __table_args__ = (
+        UniqueConstraint("class_id", "term_id", "week_number", "session_number", name="uq_session_slot"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id"), index=True)
+    term_id: Mapped[int] = mapped_column(ForeignKey("academic_terms.id"), index=True)
+    week_number: Mapped[int] = mapped_column(Integer, index=True)
+    session_number: Mapped[int] = mapped_column(Integer)
+    session_date: Mapped[datetime] = mapped_column(Date, index=True)
+    period: Mapped[int] = mapped_column(Integer)
+
+    marks: Mapped[list["AttendanceMark"]] = relationship(back_populates="session", cascade="all, delete-orphan")
+
+
+class AttendanceMark(Base, TimestampMixin):
+    __tablename__ = "attendance_marks"
+    __table_args__ = (UniqueConstraint("session_id", "student_id", name="uq_mark_student"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("attendance_sessions.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10))
+    marked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    session: Mapped[AttendanceSession] = relationship(back_populates="marks")
+    student: Mapped[Student] = relationship(back_populates="attendance_marks")
+
+
+class Note(Base, TimestampMixin):
+    """Study notes a teacher shares. `class_id` of None means every class can see it."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    class_id: Mapped[int | None] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    subject: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    file_name: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    stored_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    file_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    author: Mapped["User | None"] = relationship()
+    school_class: Mapped["SchoolClass | None"] = relationship()
+    reads: Mapped[list["NoteRead"]] = relationship(back_populates="note", cascade="all, delete-orphan")
+
+
+class NoteRead(Base):
+    __tablename__ = "note_reads"
+    __table_args__ = (UniqueConstraint("note_id", "user_id", name="uq_note_read"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    note_id: Mapped[int] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    note: Mapped[Note] = relationship(back_populates="reads")
+
+
+class OnlineClass(Base, TimestampMixin):
+    """A live lesson. The room name is a secret so the meeting link is not guessable."""
+
+    __tablename__ = "online_classes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    class_id: Mapped[int | None] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    subject: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(Text, default="")
+    starts_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=45)
+    status: Mapped[str] = mapped_column(String(20), default="scheduled", index=True)
+    room_name: Mapped[str] = mapped_column(String(64), unique=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    host: Mapped["User | None"] = relationship()
+    school_class: Mapped["SchoolClass | None"] = relationship()
+    joins: Mapped[list["OnlineClassJoin"]] = relationship(back_populates="online_class", cascade="all, delete-orphan")
+
+
+class OnlineClassJoin(Base):
+    """The first time someone enters a live class. Used as the class attendance list."""
+
+    __tablename__ = "online_class_joins"
+    __table_args__ = (UniqueConstraint("online_class_id", "user_id", name="uq_online_join"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    online_class_id: Mapped[int] = mapped_column(ForeignKey("online_classes.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    online_class: Mapped[OnlineClass] = relationship(back_populates="joins")
+    user: Mapped[User] = relationship()
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
 class WeeklyAttendance(Base, TimestampMixin):

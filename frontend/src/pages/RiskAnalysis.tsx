@@ -3,15 +3,16 @@ import { useShell } from "@/components/layout/AppShell";
 import { ErrorBlock, LoadingBlock, PageHeader } from "@/components/layout/States";
 import { RiskBadge, TrendMark } from "@/components/students/RiskBadge";
 import { useApiData } from "@/hooks/useApiData";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { StudentRow } from "@/types";
 
 export function RiskAnalysis() {
   const { meta } = useShell();
   const navigate = useNavigate();
+  const [initial] = useSearchParams();
   const [sort, setSort] = useState("highest_risk");
   const [view, setView] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initial.get("category") ?? "");
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const params = new URLSearchParams({ sort });

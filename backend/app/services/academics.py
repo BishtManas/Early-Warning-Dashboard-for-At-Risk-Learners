@@ -15,6 +15,8 @@ from app.models import (
     AppSetting,
     Assignment,
     AssignmentSubmission,
+    AttendanceMark,
+    AttendanceSession,
     Intervention,
     InterventionFollowup,
     RiskFactor,
@@ -332,27 +334,9 @@ def upsert_week(
             f"Assignments submitted must be between 0 and {len(assignments)} for week {week}."
         )
 
-    attendance = (
-        db.query(WeeklyAttendance)
-        .filter_by(student_id=student.id, term_id=term.id, week_number=week)
-        .one_or_none()
-    )
     attended = int(round(attendance_percent / 100 * CLASSES_HELD_PER_WEEK))
-    if attendance is None:
-        db.add(
-            WeeklyAttendance(
-                student_id=student.id,
-                term_id=term.id,
-                week_number=week,
-                attendance_percent=attendance_percent,
-                classes_held=CLASSES_HELD_PER_WEEK,
-                classes_attended=attended,
-            )
-        )
-    else:
-        attendance.attendance_percent = attendance_percent
-        attendance.classes_held = CLASSES_HELD_PER_WEEK
-        attendance.classes_attended = attended
+    set_week_marks(db, student, term, week, attended)
+    recalc_weekly_attendance(db, student, term, week)
 
     test = (
         db.query(TestScore)
@@ -396,6 +380,116 @@ def upsert_week(
             existing.score = test_score if submitted else None
             existing.submitted_at = datetime.combine(due, datetime.min.time()) if submitted else None
     db.flush()
+
+
+def session_slot(term: AcademicTerm, week: int, number: int) -> tuple[date, int]:
+    """Lessons run Monday to Friday, two periods a day."""
+    day = week_start_for(term, week) + timedelta(days=(number - 1) // 2)
+    period = (number - 1) % 2 + 1
+    return day, period
+
+
+def ensure_class_sessions(db: Session, class_id: int, term: AcademicTerm) -> None:
+    existing = {
+        (week, number)
+        for week, number in db.query(AttendanceSession.week_number, AttendanceSession.session_number).filter_by(
+            class_id=class_id, term_id=term.id
+        )
+    }
+    if len(existing) >= term.total_weeks * CLASSES_HELD_PER_WEEK:
+        return
+    for week in range(1, term.total_weeks + 1):
+        for number in range(1, CLASSES_HELD_PER_WEEK + 1):
+            if (week, number) in existing:
+                continue
+            day, period = session_slot(term, week, number)
+            db.add(
+                AttendanceSession(
+                    class_id=class_id,
+                    term_id=term.id,
+                    week_number=week,
+                    session_number=number,
+                    session_date=day,
+                    period=period,
+                )
+            )
+    db.flush()
+
+
+def set_week_marks(
+    db: Session,
+    student: Student,
+    term: AcademicTerm,
+    week: int,
+    attended: int,
+    marked_by: int | None = None,
+) -> None:
+    """Rewrite a student's register for one week so it shows `attended` lessons."""
+    ensure_class_sessions(db, student.class_id, term)
+    sessions = (
+        db.query(AttendanceSession)
+        .filter_by(class_id=student.class_id, term_id=term.id, week_number=week)
+        .order_by(AttendanceSession.session_number)
+        .all()
+    )
+    marks = {
+        mark.session_id: mark
+        for mark in db.query(AttendanceMark).filter(
+            AttendanceMark.student_id == student.id,
+            AttendanceMark.session_id.in_([session.id for session in sessions]),
+        )
+    }
+    for index, session in enumerate(sessions):
+        status = "present" if index < attended else "absent"
+        mark = marks.get(session.id)
+        if mark is None:
+            db.add(AttendanceMark(session_id=session.id, student_id=student.id, status=status, marked_by=marked_by))
+        else:
+            mark.status = status
+            mark.marked_by = marked_by
+    db.flush()
+
+
+def recalc_weekly_attendance(db: Session, student: Student, term: AcademicTerm, week: int) -> float | None:
+    """Weekly attendance is always derived from the register. Late counts as attended."""
+    db.flush()
+    rows = (
+        db.query(AttendanceMark.status)
+        .join(AttendanceSession, AttendanceSession.id == AttendanceMark.session_id)
+        .filter(
+            AttendanceMark.student_id == student.id,
+            AttendanceSession.term_id == term.id,
+            AttendanceSession.week_number == week,
+        )
+        .all()
+    )
+    held = len(rows)
+    if held == 0:
+        return None
+    attended = sum(1 for (status,) in rows if status in ("present", "late"))
+    percent = round(attended / held * 100, 1)
+    weekly = (
+        db.query(WeeklyAttendance)
+        .filter_by(student_id=student.id, term_id=term.id, week_number=week)
+        .one_or_none()
+    )
+    if weekly is None:
+        db.add(
+            WeeklyAttendance(
+                student_id=student.id,
+                term_id=term.id,
+                week_number=week,
+                attendance_percent=percent,
+                classes_held=held,
+                classes_attended=attended,
+            )
+        )
+    else:
+        weekly.attendance_percent = percent
+        weekly.classes_held = held
+        weekly.classes_attended = attended
+    db.flush()
+    return percent
 
 
 def ensure_class_assignments(db: Session, class_id: int, term: AcademicTerm) -> None:
@@ -599,8 +693,10 @@ def build_profile(db: Session, student: Student, term: AcademicTerm, as_of: int 
             continue
         seen.add(item.id)
         intervention_rows.append(intervention_to_dict(db, item, term))
+    account = db.query(User.id).filter(User.student_id == student.id).scalar()
     return {
         "student": student_brief(student, student.class_group, focus),
+        "account_user_id": account,
         "focus_week": focus_week,
         "total_weeks": term.total_weeks,
         "series": series,
@@ -631,6 +727,7 @@ def user_public(user: User) -> dict:
         "email": user.email,
         "full_name": user.full_name,
         "role": user.role,
+        "student_id": user.student_id,
     }
 
 

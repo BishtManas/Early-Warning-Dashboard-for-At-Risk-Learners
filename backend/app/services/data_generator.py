@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
-from app.utils.constants import ASSIGNMENTS_PER_WEEK
+from app.utils.constants import ASSIGNMENTS_PER_WEEK, CLASSES_HELD_PER_WEEK
 
 TERM_NAME = "Odd Semester 2026–27"
 TERM_START = date(2026, 8, 3)
@@ -215,9 +215,11 @@ def _clip(value: float, low: float, high: float) -> float:
 
 
 def _row(attendance: float, submitted: int, test_score: float, week: int) -> dict:
+    lessons = int(round(_clip(attendance, 0, 100) / 100 * CLASSES_HELD_PER_WEEK))
     return {
         "week": week,
-        "attendance": round(_clip(attendance, 0, 100), 1),
+        "lessons": lessons,
+        "attendance": round(lessons / CLASSES_HELD_PER_WEEK * 100, 1),
         "assigned": ASSIGNMENTS_PER_WEEK,
         "submitted": int(max(0, min(ASSIGNMENTS_PER_WEEK, submitted))),
         "test_score": round(_clip(test_score, 0, 100), 1),

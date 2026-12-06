@@ -16,11 +16,30 @@ branch_labels = None
 depends_on = None
 
 
+TABLES = [
+    "users",
+    "classes",
+    "academic_terms",
+    "students",
+    "weekly_attendance",
+    "assignments",
+    "assignment_submissions",
+    "test_scores",
+    "weekly_risk_scores",
+    "risk_factors",
+    "interventions",
+    "intervention_followups",
+    "notifications",
+    "audit_logs",
+    "app_settings",
+]
+
+
 def upgrade() -> None:
     bind = op.get_bind()
-    Base.metadata.create_all(bind=bind)
+    Base.metadata.create_all(bind=bind, tables=[Base.metadata.tables[name] for name in TABLES])
 
 
 def downgrade() -> None:
     bind = op.get_bind()
-    Base.metadata.drop_all(bind=bind)
+    Base.metadata.drop_all(bind=bind, tables=[Base.metadata.tables[name] for name in TABLES])

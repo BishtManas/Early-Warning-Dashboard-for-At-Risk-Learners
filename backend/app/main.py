@@ -1,19 +1,41 @@
 """FastAPI entry point.
 
-The app creates tables on startup and, if the database is empty, loads the
-synthetic semester so a fresh install is ready to open.
+The app applies database migrations on startup and, if the database is empty,
+loads the synthetic semester so a fresh install is ready to open.
+
+Every staff router is guarded by `require_staff`, so a student account can
+never reach risk scores, even by calling the API directly.
 """
 
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from alembic import command
+from alembic.config import Config
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api.routes import auth, catalog, dashboard, data, interventions, notifications, reports, risk, students
-from app.database.base import Base
+from app.api.deps import require_staff
+from app.api.routes import (
+    attendance,
+    auth,
+    catalog,
+    chat,
+    dashboard,
+    data,
+    interventions,
+    me,
+    notes,
+    notifications,
+    online_classes,
+    reports,
+    risk,
+    students,
+)
+from app.core.config import get_settings
 from app.database.session import SessionLocal, engine
 from app.models import User
 from app.services.seed_service import seed_database
@@ -34,10 +56,17 @@ def wait_for_db() -> None:
     raise RuntimeError(f"Could not connect to the database: {last_error}")
 
 
+def run_migrations() -> None:
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+    command.upgrade(config, "head")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     wait_for_db()
-    Base.metadata.create_all(bind=engine)
+    run_migrations()
     db = SessionLocal()
     try:
         if db.query(User).count() == 0:
@@ -66,15 +95,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+staff_only = [Depends(require_staff)]
+
 app.include_router(auth.router, prefix="/api")
-app.include_router(catalog.router, prefix="/api")
-app.include_router(dashboard.router, prefix="/api")
-app.include_router(students.router, prefix="/api")
-app.include_router(risk.router, prefix="/api")
-app.include_router(interventions.router, prefix="/api")
-app.include_router(notifications.router, prefix="/api")
-app.include_router(reports.router, prefix="/api")
-app.include_router(data.router, prefix="/api")
+app.include_router(me.router, prefix="/api")
+app.include_router(chat.router, prefix="/api")
+app.include_router(notes.router, prefix="/api")
+app.include_router(online_classes.router, prefix="/api")
+for router in (
+    catalog.router,
+    dashboard.router,
+    students.router,
+    risk.router,
+    interventions.router,
+    notifications.router,
+    reports.router,
+    data.router,
+    attendance.router,
+):
+    app.include_router(router, prefix="/api", dependencies=staff_only)
 
 
 @app.get("/")

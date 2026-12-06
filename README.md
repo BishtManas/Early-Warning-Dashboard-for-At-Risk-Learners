@@ -1,477 +1,163 @@
-# 🎓 Early-Warning Dashboard for At-Risk Learners
+# Early-Warning Dashboard for At-Risk Learners
 
-An AI-powered academic monitoring and early-warning system that helps educational institutions identify students who may be at risk of academic failure or dropping out.
+A staff-only web app that helps teachers notice academic trouble early. It scores attendance, missing assignments, and recent tests with rules a teacher can read, then keeps a record of the support that was offered and what changed afterwards.
 
-The system analyzes attendance, assignment submissions, and test performance to detect early warning signs, explain risk factors, and help teachers take timely action.
+The score is a screening aid. It is not a diagnosis, a public label, or a prediction that a student will fail.
 
----
+## What you can do in the demo
 
-## 📌 Problem Statement
+The database starts with **72 synthetic students** and **14 weeks** of records. The patterns are different on purpose: consistently strong students, falling attendance, missing work, falling tests, several problems at once, irregular weeks, and students who improve after support.
 
-Students rarely fail suddenly. Their attendance may decrease, assignments may remain incomplete, and test scores may gradually decline over several weeks.
+**Rahul Sharma** (`CS-A-001`) is the worked example:
 
-However, teachers managing large numbers of students often struggle to identify these warning signs early.
+- Weeks 1–4 stay in the low band.
+- Week 5 is the first medium-risk week. That flag comes from the scoring rules, using only data known by week 5.
+- Week 6 is the first high-risk week, well before the end of the teaching semester.
+- Extra classes are recorded in week 8. By week 14 his screening score is back in the low band.
+- The comparison says **observed improvement**. It does not claim the classes caused the change.
 
-**Our solution:** A centralized dashboard that monitors student performance, identifies at-risk learners, explains why they are at risk, and tracks whether teacher interventions improve their academic performance.
+Open **Early-Warning Timeline**, press play, and watch that week by week. Future weeks on the strip stay grey until you reach them.
 
----
+## How the score works
 
-## 🎯 Project Objectives
+Each student gets a score from 0 to 100. Three parts are added:
 
-- Identify academically struggling students before final examinations.
-- Monitor attendance, assignment submissions, and test performance.
-- Calculate transparent and explainable student risk scores.
-- Prioritize students based on their academic risk and performance changes.
-- Help teachers record and monitor support interventions.
-- Evaluate student improvement after interventions.
-- Visualize student performance throughout an academic semester.
+| Part | Maximum | What it looks at |
+|---|---:|---|
+| Attendance | 35 | Average attendance |
+| Missed assignments | 25 | Share of assignments not submitted |
+| Recent tests | 40 | Average test score |
 
----
+Default bands:
 
-## ✨ Key Features
+- Attendance: 85% or above = 0, 75–84% = 10, 60–74% = 22, below 60% = 35
+- Missed work: 10% or below = 0, up to 25% = 8, up to 40% = 16, above 40% = 25
+- Tests: 75 or above = 0, 60–74 = 12, 45–59 = 25, below 45 = 40
 
-### 1. 📊 Interactive Dashboard
-- Total student statistics.
-- High, medium, and low-risk student distribution.
-- Average attendance and academic performance.
-- Weekly performance trends.
-- Students requiring immediate attention.
+Categories: **0–29 low**, **30–59 medium**, **60–100 high**.
 
-### 2. 👨‍🎓 Student Management
-- Manage student information.
-- Import student records using CSV files.
-- Generate synthetic student datasets.
-- Search and filter students.
-- View individual academic records.
+The app uses the **most recent 4 weeks**, not the whole semester. One bad week does not wipe out a good month, and one good week does not hide a slide. Early weeks use fewer weeks when four are not available yet. A week never looks into the future, which is what makes the timeline replay honest.
 
-### 3. ⚠️ Explainable Risk Scoring
-- Calculate student risk scores from 0 to 100.
-- Analyze attendance, assignments, and test scores.
-- Identify exact factors contributing to student risk.
-- Categorize students into three risk levels.
-- Provide suggested support actions.
+Missed assignments alone can add at most 25 points, so that problem by itself stays in the low band. The profile still shows that 25, so a teacher can see the missing work before the total crosses into medium. An administrator can change every threshold in Settings. Saving recalculates every stored week.
 
-### 4. 📈 Academic Performance Analysis
-- Weekly attendance trends.
-- Assignment submission trends.
-- Test score analysis.
-- Student performance history.
-- Risk score progression.
+A small logistic regression is also trained on this synthetic cohort. It estimates whether week 8 would be high, using week-5 indicators. It is labelled as a demo estimate and does not replace the rule score.
 
-### 5. 🩺 Intervention Tracking
-- Record mentor conversations.
-- Schedule extra classes.
-- Track assignment support.
-- Record academic counseling.
-- Compare student performance before and after interventions.
+## Two panels
 
-### 6. ⏳ Semester Replay
-- Replay academic performance week by week.
-- Identify when students first become at risk.
-- Visualize changes in attendance, assignments, and test scores.
-- Demonstrate early detection before final examinations.
+**Teacher / staff panel** (`/`): overview with shortcuts, a lesson-by-lesson **Mark attendance** register, **Messages**, **Notes**, students, risk analysis, interventions, the timeline, reports, data, and settings.
 
-### 7. 🔔 Early-Warning Notifications
-- High-risk student alerts.
-- Attendance decline alerts.
-- Missing assignment alerts.
-- Declining test performance alerts.
-- Intervention follow-up reminders.
+**Student panel** (`/student`): the student's own attendance, assignments, test scores, weekly goals, booked support sessions, **Notes** from their teachers, and **Messages** with their teachers.
 
-### 8. 📑 Reports and Analytics
-- Generate academic performance reports.
-- Export student records.
-- Generate risk analysis reports.
-- Analyze intervention outcomes.
-- Download reports in CSV and PDF formats.
+**Online class**: a teacher schedules a class for one section (or every section) and presses **Start class** when it is time. Students in that section see **Join class** and enter a video room with camera, microphone, screen share, and chat. The teacher presses **End class for everyone** when it is over. The app records who joined, and only staff can see that list. The video itself is handled by Jitsi (`meet.jit.si`), so the meeting needs an internet connection. The room name is random, and the app only gives it to someone who is allowed into that class.
 
----
+**Notes**: a teacher writes a note (title, subject, text) and can also attach a PDF of up to 10 MB. They choose one class or all classes, and can pin the note to the top. Students in that class see it with a **New** badge until they open it, and can read the PDF in the page or download it. Only the teacher who wrote a note, or an administrator, can edit or delete it. The demo includes sample notes for CS-A, which is Rahul's and Ananya's class, including one PDF handout. It never shows a risk score, band, or staff note. The API enforces this too: every staff endpoint returns 403 for a student account.
 
-## 🧮 Risk Scoring Methodology
+You can be signed in as a teacher and a student at the same time. Each browser tab keeps its own login, so open a second tab, sign in as the other person, and chat between them. Closing a tab signs that tab out.
 
-The system uses a transparent rule-based scoring algorithm to calculate student risk.
+## Privacy
 
-The maximum risk score is 100.
+- Sign-in is required. Roles are administrator, teacher, and student.
+- Risk labels are only on staff screens. Students see only their own records.
+- Important actions are written to an audit log.
+- Do not use the score to punish a student. Use it to decide who may need a conversation.
 
-| Risk Factor | Maximum Points |
-|---|---:|
-| Attendance Risk | 35 |
-| Assignment Risk | 25 |
-| Test Performance Risk | 40 |
-| **Total** | **100** |
+## Run it
 
-### Attendance Risk (35 Points)
+You need Python 3.11, Node.js 20 or newer, and Docker.
 
-| Attendance | Risk Points |
-|---|---:|
-| 85% or above | 0 |
-| 75%–84% | 10 |
-| 60%–74% | 22 |
-| Below 60% | 35 |
+### 1. Start MySQL
 
-### Assignment Risk (25 Points)
+From the project folder:
 
-Based on the percentage of missed assignments.
+```bash
+docker compose up -d
+```
 
-| Missed Assignments | Risk Points |
-|---|---:|
-| 10% or below | 0 |
-| 11%–25% | 8 |
-| 26%–40% | 16 |
-| Above 40% | 25 |
+This starts MySQL 8 on **port 3308**, so it does not clash with a MySQL server already using 3306. The app user is `ewd` / `ewd_pass_123` and the database is `early_warning_db`.
 
-### Test Performance Risk (40 Points)
+It also starts **Adminer** at [http://localhost:8081](http://localhost:8081), a browser page for looking at the tables. See [docs/DATABASE.md](docs/DATABASE.md) for how to sign in, terminal commands, and the ER diagram.
 
-Based on recent test scores.
+Copy the environment file if you do not already have one:
 
-| Average Test Score | Risk Points |
-|---|---:|
-| 75 or above | 0 |
-| 60–74 | 12 |
-| 45–59 | 25 |
-| Below 45 | 40 |
+```bash
+cp .env.example .env
+```
 
-### Risk Categories
-
-| Risk Score | Risk Level |
-|---|---|
-| 0–29 | 🟢 Low Risk |
-| 30–59 | 🟡 Medium Risk |
-| 60–100 | 🔴 High Risk |
-
-**Important:** Risk scores are intended to support teacher decisions. They are not definitive predictions of failure or labels of student ability.
-
----
-
-## 🛠️ Technology Stack
-
-### Frontend
-- React.js
-- Vite
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- Recharts
-- Framer Motion
-- Lucide React
-
-### Backend
-- Python
-- FastAPI
-- SQLAlchemy
-- Pydantic
-
-### Database
-- MySQL
-- Alembic
-
-### Data Analysis
-- Pandas
-- NumPy
-- Scikit-learn (optional predictive model)
-
----
-
-## 🏗️ Project Architecture
+If you want your own MySQL instead of Docker, create the database and set `DATABASE_URL` in `.env`:
 
 ```text
-early-warning-dashboard/
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ui/
-│   │   │   ├── dashboard/
-│   │   │   ├── charts/
-│   │   │   ├── students/
-│   │   │   └── layout/
-│   │   │
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   ├── services/
-│   │   ├── types/
-│   │   ├── utils/
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   │
-│   └── package.json
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── routes/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   │   ├── risk_engine.py
-│   │   │   ├── data_generator.py
-│   │   │   ├── analytics.py
-│   │   │   └── intervention_service.py
-│   │   ├── database/
-│   │   └── main.py
-│   │
-│   ├── migrations/
-│   └── requirements.txt
-│
-├── .env.example
-├── README.md
-└── docker-compose.yml
+DATABASE_URL=mysql+pymysql://USER:PASSWORD@127.0.0.1:3306/early_warning_db
+SECRET_KEY=replace-this-with-a-long-random-string
 ```
 
----
-
-## ⚙️ Installation and Setup
-
-### Prerequisites
-
-Make sure you have installed:
-
-- Python 3.10+
-- Node.js 20+
-- MySQL 8.0+
-- Git
-- npm
-
-### 1. Clone the Repository
-
-```bash
-git clone <YOUR_REPOSITORY_URL>
-```
-
-```bash
-cd early-warning-dashboard
-```
-
-### 2. Backend Setup
-
-Navigate to the backend directory:
+### 2. Backend
 
 ```bash
 cd backend
-```
-
-Create a virtual environment:
-
-```bash
-python3 -m venv venv
-```
-
-Activate it:
-
-**Linux/macOS:**
-
-```bash
-source venv/bin/activate
-```
-
-**Windows:**
-
-```bash
-venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 3. Database Configuration
+On Windows, activate the virtual environment with `venv\Scripts\activate`.
 
-Open MySQL:
+The API is at [http://127.0.0.1:8000](http://127.0.0.1:8000) and the interactive docs are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
-```bash
-sudo mysql -u root -p
-```
+The first start creates the tables if needed and, when the database is empty, generates the demo cohort.
 
-Create the database:
+### 3. Frontend
 
-```sql
-CREATE DATABASE early_warning_db;
-```
-
-Create a `.env` file in the project root or the location expected by your backend configuration.
-
-Example:
-
-```env
-DATABASE_URL=mysql+pymysql://root:your_password@localhost:3306/early_warning_db
-
-SECRET_KEY=your_secret_key
-```
-
-Update the database credentials according to your MySQL configuration.
-
-### 4. Start the Backend
-
-From the backend directory:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Backend API:
-
-```text
-http://127.0.0.1:8000
-```
-
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 5. Frontend Setup
-
-Open another terminal:
+In a second terminal:
 
 ```bash
 cd frontend
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Start the development server:
-
-```bash
 npm run dev
 ```
 
-Frontend:
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-```text
-http://localhost:5173
+### Demo accounts
+
+| Panel | Name | Email | Password |
+|---|---|---|---|
+| Teacher | Rohan Mehta | teacher@ewd.edu | Teacher@123 |
+| Teacher | Dr. Meera Iyer | meera@ewd.edu | Teacher@123 |
+| Administrator | Ananya Krishnan | admin@ewd.edu | Admin@123 |
+| Student | Rahul Sharma | rahul@student.ewd.edu | Student@123 |
+| Student | Ananya Joshi | ananya@student.ewd.edu | Student@123 |
+
+The login page has one-click buttons for all five. Rohan already has a short chat with Rahul, and Meera with Ananya.
+
+To reload the demo data from scratch: `cd backend && .venv/bin/python -m app.reset_demo`.
+
+The teacher can work with students, attendance, interventions, imports, reports, and messages. Only the administrator can change scoring thresholds or replace the synthetic semester. Change these passwords before any real deployment, and put a real `SECRET_KEY` in `.env`.
+
+## Checks
+
+From `backend`, with the virtual environment active:
+
+```bash
+pytest
 ```
 
----
+That checks the scoring boundaries, Rahul’s week-by-week story, the cohort mix, CSV rejection of bad rows, intervention comparisons, report downloads, that students cannot reach staff data, the attendance register, and chat.
 
-## 🧪 Demo Dataset
+## Project layout
 
-The project supports synthetic student data for demonstration and testing.
+- `frontend/` — React, TypeScript, Vite, Tailwind, shadcn-style components, Recharts, Framer Motion
+- `backend/app/services/risk_engine.py` — the explainable score
+- `backend/app/services/data_generator.py` — the synthetic semester
+- `backend/app/api/routes/` — REST endpoints
+- `backend/app/services/attendance.py` — the lesson register
+- `backend/app/services/chat.py` — teacher and student messages
+- `backend/app/services/student_portal.py` — what a student may see about themselves
+- `backend/migrations/` — Alembic (applied automatically when the backend starts)
+- `docker-compose.yml` — MySQL and Adminer for local use
+- `docs/DATABASE.md` — ER diagram and how to browse the data
 
-The demo dataset should include:
+## Stack
 
-- At least 60 learners.
-- 12–16 weeks of academic records.
-- Attendance percentages.
-- Assignment submissions.
-- Weekly test scores.
-- Different academic performance patterns.
-
-The dataset should include students who:
-
-1. Maintain consistently good academic performance.
-2. Experience declining attendance.
-3. Miss multiple assignments.
-4. Show declining test scores.
-5. Have multiple academic warning signs.
-6. Improve after teacher interventions.
-
-This allows the system to demonstrate early detection and intervention tracking without requiring real student information.
-
----
-
-## 🔄 How the System Works
-
-```text
-        Student Academic Data
-                 |
-                 v
-        Data Collection
-                 |
-                 v
-        Data Processing
-                 |
-                 v
-        Risk Scoring Engine
-                 |
-                 v
-        Risk Classification
-                 |
-          +------+------+
-          |      |      |
-          v      v      v
-         Low   Medium  High
-          |      |      |
-          +------+------+
-                 |
-                 v
-       Teacher Dashboard
-                 |
-                 v
-       Support Intervention
-                 |
-                 v
-       Performance Monitoring
-                 |
-                 v
-       Improvement Analysis
-```
-
----
-
-## 🔐 Privacy and Responsible Use
-
-- Student information must only be accessible to authorized users.
-- Risk labels must never be displayed publicly.
-- Risk scores must not be used to punish or discriminate against students.
-- Teachers should review risk explanations before taking action.
-- Synthetic data should be used for public demonstrations.
-- Student data should be handled securely.
-
-The system is designed to support teachers, not replace their professional judgment.
-
----
-
-## 🚀 Future Enhancements
-
-- Machine learning-based academic risk prediction.
-- Personalized AI-generated study recommendations.
-- Parent or guardian notification system.
-- Email and SMS alerts.
-- Integration with existing Learning Management Systems (LMS).
-- Advanced student performance forecasting.
-- AI-powered academic support recommendations.
-- Multi-institution support.
-- Mobile application.
-
----
-
-## 🎯 Expected Impact
-
-The Early-Warning Dashboard aims to:
-
-- Identify struggling learners earlier.
-- Help teachers prioritize academic support.
-- Reduce delayed intervention.
-- Improve student academic performance.
-- Make risk assessments understandable and transparent.
-- Measure the effectiveness of teacher interventions.
-
----
-
-## 👨‍💻 Project Information
-
-**Project Name:** Early-Warning Dashboard for At-Risk Learners
-
-**Category:** EdTech / Artificial Intelligence / Learning Analytics
-
-**Project Type:** Full-Stack Web Application
-
-**Primary Goal:** Early identification and support of academically at-risk students.
-
----
-
-## 📜 License
-
-This project is developed for educational and academic purposes.
-
----
-
-**Built with the goal of helping every student get support before it's too late. 🎓**
+React, TypeScript, Vite, Tailwind CSS, shadcn-style UI, Lucide, Recharts, Framer Motion, React Router, FastAPI, SQLAlchemy, Pydantic, Alembic, MySQL, Pandas, NumPy, and scikit-learn for the optional demo model.
